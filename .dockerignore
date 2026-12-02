@@ -1,4 +1,5 @@
 .env
+minio.license
 .venv/
 venv/
 __pycache__/

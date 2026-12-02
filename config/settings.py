@@ -5,6 +5,7 @@ from decouple import config, Csv
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config("SECRET_KEY")
 DEBUG = config("DEBUG", cast=bool)
+API_DOCS_ENABLED = config("API_DOCS_ENABLED", default=DEBUG, cast=bool)
 
 if DEBUG:
     ALLOWED_HOSTS = ["*"]
@@ -24,7 +25,9 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'rest_framework_simplejwt',
+    'drf_spectacular',
     'django_celery_beat',
+    'common.apps.CommonConfig',
     'authentication',
     'main',
 ]
@@ -121,6 +124,24 @@ STORAGES = {
     },
 }
 
+USE_OBJECT_STORAGE = config("USE_OBJECT_STORAGE", default=False, cast=bool)
+
+if USE_OBJECT_STORAGE:
+    object_storage_options = {
+        "bucket_name": config("OBJECT_STORAGE_BUCKET", default="media"),
+        "access_key": config("OBJECT_STORAGE_ACCESS_KEY_ID", default="") or config("MINIO_ROOT_USER"),
+        "secret_key": config("OBJECT_STORAGE_SECRET_ACCESS_KEY", default="") or config("MINIO_ROOT_PASSWORD"),
+        "region_name": config("OBJECT_STORAGE_REGION", default="us-east-1"),
+        "addressing_style": config("OBJECT_STORAGE_ADDRESSING_STYLE", default="path"),
+    }
+    object_storage_endpoint = config("OBJECT_STORAGE_ENDPOINT_URL", default="")
+    if object_storage_endpoint:
+        object_storage_options["endpoint_url"] = object_storage_endpoint
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": object_storage_options,
+    }
+
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
@@ -140,12 +161,21 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': (
         'rest_framework.renderers.JSONRenderer',
     ),
+    'DEFAULT_PAGINATION_CLASS': 'config.pagination.StandardResultsSetPagination',
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Backend API",
+    "DESCRIPTION": "API schema for the DRF starter project.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
 
 # JWT TOKEN SETTINGS
@@ -157,9 +187,7 @@ SIMPLE_JWT = {
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
 else:
-    CORS_ALLOWED_ORIGINS = [
-        "http://localhost:8000",
-    ]
+    CORS_ALLOWED_ORIGINS = config("CORS_ALLOWED_ORIGINS", cast=Csv(), default="")
 
 CORS_ALLOW_CREDENTIALS = True
 

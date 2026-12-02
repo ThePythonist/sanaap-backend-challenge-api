@@ -1,5 +1,3 @@
-name: test-project-2
-
 services:
   db:
     image: postgres:17.2
@@ -29,7 +27,7 @@ services:
 
   migrate:
     build: .
-    image: test-project-2
+    image: backend
     command: sh -c "python manage.py migrate --noinput && python manage.py collectstatic --noinput"
     env_file: .env
     environment:
@@ -42,7 +40,7 @@ services:
         condition: service_healthy
 
   web:
-    image: test-project-2
+    image: backend
     command: sh -c "gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers $${GUNICORN_WORKERS:-2} --timeout $${GUNICORN_TIMEOUT:-120} --access-logfile -"
     env_file: .env
     environment:
@@ -50,6 +48,7 @@ services:
       CELERY_BROKER_URL: redis://redis:6379/0
     volumes:
       - static_data:/app/staticfiles
+      - media_data:/app/media
     restart: unless-stopped
     depends_on:
       migrate:
@@ -61,7 +60,7 @@ services:
         max-file: "3"
 
   celery:
-    image: test-project-2
+    image: backend
     command: celery -A config worker -l info
     env_file: .env
     environment:
@@ -73,9 +72,11 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+    volumes:
+      - media_data:/app/media
 
   celery-beat:
-    image: test-project-2
+    image: backend
     command: celery -A config beat -l info
     env_file: .env
     environment:
@@ -87,6 +88,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+    volumes:
+      - media_data:/app/media
 
   nginx:
     image: nginx:1.27-alpine
@@ -105,7 +108,32 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  minio:
+    image: quay.io/minio/aistor/minio:latest
+    profiles: ["object-storage"]
+    command: server /data --console-address ":9001" --license /minio.license
+    env_file: .env
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+      - ./minio.license:/minio.license:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   postgres_data:
   redis_data:
   static_data:
+  media_data:
+  minio_data:
