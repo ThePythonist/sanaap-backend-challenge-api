@@ -15,6 +15,7 @@ else:
 CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", cast=Csv(), default="")
 
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -30,6 +31,7 @@ INSTALLED_APPS = [
     'common.apps.CommonConfig',
     'authentication',
     'main',
+    'notifications',
 ]
 
 MIDDLEWARE = [
@@ -63,6 +65,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
+ASGI_APPLICATION = 'config.asgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
@@ -206,3 +209,25 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_BACKEND = config("CELERY_BROKER_URL")
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": config("CACHE_URL", default="redis://redis:6379/1"),
+        "KEY_PREFIX": "sanaap",
+        "TIMEOUT": 300,
+    },
+}
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            "hosts": [config("CHANNEL_REDIS_URL", default="redis://redis:6379/2")],
+            "prefix": "sanaap_channels",
+        },
+    },
+}
+
+WEBSOCKET_ALLOWED_ORIGINS = config("WEBSOCKET_ALLOWED_ORIGINS", default="", cast=Csv())
+WEBSOCKET_AUTH_TIMEOUT = config("WEBSOCKET_AUTH_TIMEOUT", default=5, cast=int)

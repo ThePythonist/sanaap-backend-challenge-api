@@ -41,7 +41,6 @@ services:
 
   web:
     image: backend
-    command: sh -c "gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers $${GUNICORN_WORKERS:-2} --timeout $${GUNICORN_TIMEOUT:-120} --access-logfile -"
     env_file: .env
     environment:
       DB_HOST: db
@@ -53,6 +52,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     logging:
       driver: json-file
       options:

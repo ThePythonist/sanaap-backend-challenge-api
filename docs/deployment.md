@@ -2,7 +2,7 @@
 
 ## Scope
 
-This Compose setup is for a single Linux host. It runs Django/Gunicorn, PostgreSQL, Redis, Celery worker/Beat, and
+This Compose setup is for a single Linux host. It runs Django/Daphne, PostgreSQL, Redis, Celery worker/Beat, and
 Nginx. It is not a highly available or fully hardened production platform yet.
 
 ## Prepare the server
@@ -30,6 +30,51 @@ Nginx publishes port 80; the database and Redis are available only inside the Co
 service applies migrations and runs `collectstatic`. After configuring HTTPS and the domain, run
 `docker compose exec web python manage.py check --deploy` and address the deployment warnings before exposing the
 service publicly.
+
+Daphne serves `config.asgi:application` for both HTTP and WebSockets on internal
+port 8000. Nginx forwards `/ws/` upgrades and serves static files as before. The web
+service waits for migrations to complete and Redis to become healthy. Set
+`WEBSOCKET_ALLOWED_ORIGINS` to the frontend page origins (including scheme and any
+non-default port); empty configuration denies WebSocket access. Enable HTTPS at
+the public proxy and use `wss://` in production. Gunicorn-specific environment
+variables are no longer used.
+
+Configure `CACHE_URL` and `CHANNEL_REDIS_URL` for Redis databases 1 and 2. Celery
+continues using database 0. All application services load these settings from
+`.env`, with Compose-network defaults in Django. Redis is internal to the Compose
+network and must not be exposed publicly. See [websockets.md](websockets.md) for
+authentication, notifications, caching boundaries, and separate test commands.
+
+After rebuilding, run `docker compose exec web python manage.py check`,
+`docker compose exec nginx nginx -t`, and the documented tests. Confirm that the
+login endpoint still responds through Nginx and that a valid WebSocket client
+receives the authentication confirmation through `/ws/notifications/`.
+
+## Scale the web service
+
+Run multiple Docker Compose replicas to increase the number of application server
+processes. For example, start three web containers:
+
+```sh
+docker compose up -d --scale web=3
+```
+
+Each replica runs one Daphne process and handles HTTP and WebSocket connections.
+Nginx resolves the web replicas through Docker DNS and distributes new connections
+between them. The shared Redis channel layer carries notifications to users
+connected to any replica. PostgreSQL, Redis, and storage remain shared services.
+
+These replicas run on the same host; this does not provide automatic scaling or
+protection against host failure. Keep `--scale web=3` in subsequent `up` commands
+when maintaining three replicas, including rebuilds. To return to one replica:
+
+```sh
+docker compose up -d --scale web=1
+```
+
+An established WebSocket stays on its selected replica. Scaling down or recreating
+containers can disconnect clients; clients must reconnect, authenticate, and fetch
+the latest document state to recover changes missed while disconnected.
 
 ## Data, updates, and object storage
 
