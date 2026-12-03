@@ -1,1 +1,0 @@
-# sanaap-backend-challenge-api
