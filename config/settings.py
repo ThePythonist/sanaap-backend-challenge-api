@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     'django_celery_beat',
     'common.apps.CommonConfig',
     'authentication',
+    'users.apps.UsersConfig',
     'main',
     'notifications',
 ]

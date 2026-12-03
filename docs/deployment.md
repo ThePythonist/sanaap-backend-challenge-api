@@ -45,6 +45,13 @@ continues using database 0. All application services load these settings from
 network and must not be exposed publicly. See [websockets.md](websockets.md) for
 authentication, notifications, caching boundaries, and separate test commands.
 
+The migration seeds the `admin`, `editor`, and `viewer` role groups without
+changing existing memberships. The existing Django superuser acts as the initial
+application administrator; no role backfill is required. After migrations apply,
+use the existing JWT login endpoint and the user management API to create
+ordinary accounts and assign roles. See [rbac.md](rbac.md) for endpoint details
+and role policy.
+
 After rebuilding, run `docker compose exec web python manage.py check`,
 `docker compose exec nginx nginx -t`, and the documented tests. Confirm that the
 login endpoint still responds through Nginx and that a valid WebSocket client
