@@ -1,0 +1,13 @@
+.env
+minio.license
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.git/
+.idea/
+.vscode/
+staticfiles/
+media/
+*.log
