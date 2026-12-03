@@ -26,3 +26,4 @@ staticfiles/
 _migration_backup.json
 docker-compose.override.yml
 minio.license
+local

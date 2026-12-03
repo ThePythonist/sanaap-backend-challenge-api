@@ -110,7 +110,6 @@ services:
 
   minio:
     image: quay.io/minio/aistor/minio:latest
-    profiles: ["object-storage"]
     command: server /data --console-address ":9001" --license /minio.license
     env_file: .env
     ports:

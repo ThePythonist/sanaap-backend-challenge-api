@@ -14,7 +14,7 @@ docker compose exec web python manage.py test
 docker compose logs -f web celery celery-beat
 ```
 
-Compose runs migrations and collects static files during startup. Check Django configuration with `docker compose exec web python manage.py check`. To use MinIO, add a valid `minio.license`, enable `USE_OBJECT_STORAGE=True` in `.env`, set MinIO credentials, and start with `docker compose --profile object-storage up --build -d`.
+Compose runs migrations and collects static files during startup. Check Django configuration with `docker compose exec web python manage.py check`. MinIO starts with the default Compose stack; add a valid `minio.license`, set MinIO credentials, and enable `USE_OBJECT_STORAGE=True` in `.env` to store uploaded files there.
 
 ## Coding Style & Naming Conventions
 
