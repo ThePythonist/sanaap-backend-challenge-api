@@ -1,4 +1,4 @@
-# Sanaap backend
+# sanaap-backend-challenge-api
 
 Django 5.2 and Django REST Framework API with JWT authentication, user roles,
 private document storage, asynchronous document processing, and WebSocket event
