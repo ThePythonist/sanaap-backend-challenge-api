@@ -7,7 +7,7 @@ from drf_spectacular.utils import (
     extend_schema,
 )
 from rest_framework import status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -69,6 +69,10 @@ class UserView(APIView):
     def post(self, request):
         serializer = UserCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        if serializer.validated_data["role"] == ADMIN and not request.user.is_superuser:
+            raise PermissionDenied("Only superusers can grant the admin role.")
+
         user = create_user(**serializer.validated_data)
         return Response(SafeUserSerializer(user).data, status=status.HTTP_201_CREATED)
 
@@ -92,6 +96,10 @@ class UserRoleView(APIView):
             raise ValidationError({"user_id": "This query parameter is required."})
         serializer = RoleAssignmentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        if serializer.validated_data["role"] == ADMIN and not request.user.is_superuser:
+            raise PermissionDenied("Only superusers can grant the admin role.")
+
         user = assign_user_role(actor=request.user, user_id=user_id, role=serializer.validated_data["role"])
         return Response(SafeUserSerializer(user).data)
 
