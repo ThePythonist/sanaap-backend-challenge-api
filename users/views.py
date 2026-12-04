@@ -11,23 +11,25 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
 from config.pagination import StandardResultsSetPagination
-from users.permissions import IsDMSAdmin
+from users.permissions import ADMIN, HasRole
 from users.serializers import (
     RoleAssignmentSerializer,
     SafeUserSerializer,
     UserCreateSerializer,
-    UserIdQuerySerializer,
-    UserListQuerySerializer,
     UserListResponseSerializer,
+    UserQuerySerializer,
 )
 from users.services import assign_user_role, create_user
 
 User = get_user_model()
+ADMIN_ONLY = {"GET": (ADMIN,), "POST": (ADMIN,), "PUT": (ADMIN,)}
 
 
 class UserView(APIView):
-    permission_classes = (IsDMSAdmin,)
+    permission_classes = (IsAuthenticated, HasRole)
+    required_roles = ADMIN_ONLY
 
     @extend_schema(
         parameters=[
@@ -46,9 +48,9 @@ class UserView(APIView):
         },
     )
     def get(self, request):
-        query_serializer = UserListQuerySerializer(data=request.query_params)
-        query_serializer.is_valid(raise_exception=True)
-        user_id = query_serializer.validated_data.get("user_id")
+        query = UserQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        user_id = query.validated_data.get("user_id")
         queryset = User.objects.order_by("id")
         if user_id is not None:
             try:
@@ -58,8 +60,7 @@ class UserView(APIView):
             return Response(SafeUserSerializer(user).data)
 
         paginator = StandardResultsSetPagination()
-        queryset = queryset.prefetch_related("groups")
-        page = paginator.paginate_queryset(queryset, request, view=self)
+        page = paginator.paginate_queryset(queryset.prefetch_related("groups"), request, view=self)
         return paginator.get_paginated_response(SafeUserSerializer(page, many=True).data)
 
     @extend_schema(request=UserCreateSerializer,
@@ -73,7 +74,8 @@ class UserView(APIView):
 
 
 class UserRoleView(APIView):
-    permission_classes = (IsDMSAdmin,)
+    permission_classes = (IsAuthenticated, HasRole)
+    required_roles = ADMIN_ONLY
 
     @extend_schema(
         parameters=[OpenApiParameter("user_id", int, OpenApiParameter.QUERY, required=True)],
@@ -83,9 +85,9 @@ class UserRoleView(APIView):
                    404: OpenApiResponse(description="User not found.")},
     )
     def put(self, request):
-        query_serializer = UserIdQuerySerializer(data=request.query_params)
-        query_serializer.is_valid(raise_exception=True)
-        user_id = query_serializer.validated_data.get("user_id")
+        query = UserQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        user_id = query.validated_data.get("user_id")
         if user_id is None:
             raise ValidationError({"user_id": "This query parameter is required."})
         serializer = RoleAssignmentSerializer(data=request.data)

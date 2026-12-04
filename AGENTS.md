@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`config/` contains Django settings, root URLs, pagination, ASGI/WSGI, and Celery configuration. App code belongs in `authentication/` (JWT auth) and `main/` (profile/API features). Shared utilities, models, and Celery tasks live in `common/`. Keep schema changes in each app’s `migrations/`; tests are organized in app-level `tests.py` files. `static/` holds source assets, and `docs/` contains setup notes. Docker Compose, the Dockerfile, and `nginx.conf` define the container stack.
+`config/` contains Django settings, root URLs, pagination, ASGI/WSGI, and Celery configuration. App code belongs in `authentication/` (JWT auth), `users/` (accounts and roles), and `documents/` (document management). Shared utilities, models, and Celery tasks live in `common/`. Keep schema changes in each app’s `migrations/`; tests are organized in app-level `tests` packages. `static/` holds source assets, and `docs/` contains setup notes. Docker Compose, the Dockerfile, and `nginx.conf` define the container stack.
 
 ## Build, Test, and Development Commands
 
@@ -14,7 +14,7 @@ docker compose exec web python manage.py test
 docker compose logs -f web celery celery-beat
 ```
 
-Compose runs migrations and collects static files during startup. Check Django configuration with `docker compose exec web python manage.py check`. MinIO starts with the default Compose stack; add a valid `minio.license`, set MinIO credentials, and enable `USE_OBJECT_STORAGE=True` in `.env` to store uploaded files there.
+Compose runs migrations and collects static files during startup. Check Django configuration with `docker compose exec web python manage.py check`. MinIO starts with the default Compose stack; add a valid `minio.license`, set MinIO credentials, and create the private bucket named by `DOCUMENT_BUCKET` to store uploaded files there.
 
 ## Coding Style & Naming Conventions
 
@@ -22,7 +22,7 @@ Use four spaces for Python indentation, `snake_case` for modules/functions/varia
 
 ## Testing Guidelines
 
-Use Django’s built-in test runner. Add tests beside the app they cover in `main/tests.py` or `authentication/tests.py`; name test methods `test_<behavior>`. Run `python manage.py test` inside the web container. Test files are currently placeholders, and no coverage threshold is configured.
+Use Django’s built-in test runner. Add tests beside the app they cover in its `tests` package (or `authentication/tests.py`); name test methods `test_<behavior>`. Run `python manage.py test` inside the web container. No coverage threshold is configured.
 
 ## Commit & Pull Request Guidelines
 

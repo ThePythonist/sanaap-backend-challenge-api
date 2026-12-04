@@ -5,9 +5,9 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 urlpatterns = [
     path('adm!n_p4nel/', admin.site.urls),
-    path('api/v1/main/', include('main.urls')),
     path('api/v1/auth/', include('authentication.urls')),
     path('api/v1/users/', include('users.urls')),
+    path('api/v1/documents/', include('documents.urls')),
 ]
 
 if settings.API_DOCS_ENABLED:

@@ -1,8 +1,8 @@
 # Live document notifications
 
-The `notifications` app provides live broadcasts for authenticated users. Document
-creation/update workflows are not implemented yet; they must call the publisher
-after storage succeeds and the database transaction commits.
+The `notifications` app provides live broadcasts for authenticated users.
+Successful document creation and update workflows publish after state commit;
+deletion does not currently have a supported live event.
 
 ## Configuration
 
@@ -25,7 +25,8 @@ Redis database 0 remains the Celery broker/result backend, database 1 is Django'
 cache, and database 2 carries Channels messages. The logical databases share one
 Redis process and its memory/availability; they are not security or resource
 boundaries. Django's default cache timeout is 300 seconds with a `sanaap` key prefix.
-Document response caching/invalidation will be added with the document API.
+The cache holds each user's effective role and DRF login throttle counters;
+document data and signed URLs are not cached.
 
 ## Browser connection
 
@@ -69,7 +70,7 @@ An invalid origin is rejected before the WebSocket handshake completes. Refresh
 tokens are not accepted as access tokens. Connections close when their access token
 expires; refresh through the HTTP refresh endpoint and reconnect with the new token.
 There is no in-socket refresh. User deactivation or role changes after connection
-do not immediately revoke that connection. The current access lifetime is 24 hours.
+do not immediately revoke that connection. The current access lifetime is 15 minutes.
 
 ## Events and publishing
 
@@ -100,8 +101,9 @@ transaction.on_commit(
 Call this only once the actual storage operation succeeds. If storage is performed
 by a worker, publish from the worker after its final database commit, not from the
 initial upload request. The publisher propagates Redis failures to its caller; a
-committed document cannot be rolled back by notification failure. Future document
-workflows must handle that boundary without repeating document side effects.
+committed document cannot be rolled back by notification failure. Document
+workflows log and tolerate publication failure after commit without repeating
+storage or document side effects.
 
 ## Tests
 

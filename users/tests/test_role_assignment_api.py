@@ -57,14 +57,14 @@ class RoleAssignmentApiTests(TestCase):
         self.assertEqual(self.client.put("/api/v1/users/role/", {"role": VIEWER}, format="json").status_code, 400)
         self.assertEqual(self.client.put("/api/v1/users/role/?user_id=99999", {"role": VIEWER}, format="json").status_code, 404)
 
-    def test_role_assignment_rejects_listing_query_parameters(self):
+    def test_role_assignment_rejects_unknown_query_parameters(self):
         response = self.client.put(
-            f"/api/v1/users/role/?user_id={self.target.pk}&page=2",
+            f"/api/v1/users/role/?user_id={self.target.pk}&role=owner",
             {"role": VIEWER},
             format="json",
         )
         self.assertEqual(response.status_code, 400)
-        self.assertIn("page", response.data)
+        self.assertIn("role", response.data)
 
 
 class RoleAssignmentConcurrencyTests(TransactionTestCase):

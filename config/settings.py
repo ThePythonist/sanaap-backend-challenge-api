@@ -1,5 +1,7 @@
 from pathlib import Path
 from datetime import timedelta
+import sys
+from celery.schedules import crontab
 from decouple import config, Csv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -29,8 +31,8 @@ INSTALLED_APPS = [
     'django_celery_beat',
     'common.apps.CommonConfig',
     'authentication',
-    'users.apps.UsersConfig',
-    'main',
+    'users',
+    'documents',
     'notifications',
 ]
 
@@ -112,9 +114,6 @@ USE_I18N = True
 USE_TZ = True
 
 # Static files
-MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
-
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
@@ -127,32 +126,24 @@ STORAGES = {
     },
 }
 
-USE_OBJECT_STORAGE = config("USE_OBJECT_STORAGE", default=False, cast=bool)
-
-if USE_OBJECT_STORAGE:
-    object_storage_options = {
-        "bucket_name": config("OBJECT_STORAGE_BUCKET", default="media"),
-        "access_key": config("OBJECT_STORAGE_ACCESS_KEY_ID", default="") or config("MINIO_ROOT_USER"),
-        "secret_key": config("OBJECT_STORAGE_SECRET_ACCESS_KEY", default="") or config("MINIO_ROOT_PASSWORD"),
-        "region_name": config("OBJECT_STORAGE_REGION", default="us-east-1"),
-        "addressing_style": config("OBJECT_STORAGE_ADDRESSING_STYLE", default="path"),
-    }
-    object_storage_endpoint = config("OBJECT_STORAGE_ENDPOINT_URL", default="")
-    if object_storage_endpoint:
-        object_storage_options["endpoint_url"] = object_storage_endpoint
-    STORAGES["default"] = {
-        "BACKEND": "storages.backends.s3.S3Storage",
-        "OPTIONS": object_storage_options,
-    }
-
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
 
-# 500 * 1024 * 1024 --> 524288000
-# 10 * 1024 * 1024 --> 10485760
-DATA_UPLOAD_MAX_MEMORY_SIZE = 524288000  # 500 MB
-FILE_UPLOAD_MAX_MEMORY_SIZE = 10485760  # 10 MB for in-memory, beyond this uses temp file
+# Document upload and object storage
+DATA_UPLOAD_MAX_MEMORY_SIZE = 11 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+DOCUMENT_STAGING_DIR = config("DOCUMENT_STAGING_DIR", default=str(BASE_DIR / "document-staging"))
+DOCUMENT_BUCKET = config("DOCUMENT_BUCKET", default="documents")
+DOCUMENT_STORAGE_ENDPOINT_URL = config("OBJECT_STORAGE_ENDPOINT_URL", default="")
+DOCUMENT_STORAGE_ACCESS_KEY_ID = config("OBJECT_STORAGE_ACCESS_KEY_ID", default="") or config("MINIO_ROOT_USER", default="")
+DOCUMENT_STORAGE_SECRET_ACCESS_KEY = config("OBJECT_STORAGE_SECRET_ACCESS_KEY", default="") or config("MINIO_ROOT_PASSWORD", default="")
+DOCUMENT_STORAGE_REGION = config("OBJECT_STORAGE_REGION", default="us-east-1")
+DOCUMENT_STORAGE_ADDRESSING_STYLE = config("OBJECT_STORAGE_ADDRESSING_STYLE", default="path")
+DOCUMENT_SIGNING_ENDPOINT_URL = config(
+    "DOCUMENT_SIGNING_ENDPOINT_URL",
+    default=config("OBJECT_STORAGE_ENDPOINT_URL", default=""),
+)
 
 LOGGING = {
     "version": 1,
@@ -187,6 +178,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "API schema for the DRF starter project.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
 }
 
 # JWT TOKEN SETTINGS
@@ -217,6 +209,16 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_BACKEND = config("CELERY_BROKER_URL")
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+CELERY_BEAT_SCHEDULE = {
+    "cleanup-expired-idempotency-records": {
+        "task": "common.tasks.cleanup_expired_idempotency_records",
+        "schedule": crontab(hour=3, minute=0),
+    },
+    "redispatch-stale-document-operations": {
+        "task": "documents.tasks.redispatch_stale_operations",
+        "schedule": 300.0,
+    },
+}
 
 CACHES = {
     "default": {
@@ -236,6 +238,11 @@ CHANNEL_LAYERS = {
         },
     },
 }
+
+# Keep the ordinary Django suite isolated from shared Redis and live websocket clients.
+if "test" in sys.argv:
+    CACHES["default"] = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    CHANNEL_LAYERS["default"] = {"BACKEND": "channels.layers.InMemoryChannelLayer"}
 
 WEBSOCKET_ALLOWED_ORIGINS = config("WEBSOCKET_ALLOWED_ORIGINS", default="", cast=Csv())
 WEBSOCKET_AUTH_TIMEOUT = config("WEBSOCKET_AUTH_TIMEOUT", default=5, cast=int)
