@@ -74,9 +74,6 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         self.expires_at = expires_at
         await self.channel_layer.group_add(DOCUMENT_NOTIFICATIONS_GROUP, self.channel_name)
         self.authenticated = True
-        if time.monotonic() >= self.auth_deadline or expires_at <= time.time():
-            await self.close(code=4401)
-            return
         self.timer.cancel()
         await asyncio.gather(self.timer, return_exceptions=True)
         self.timer = asyncio.create_task(self.close_after(expires_at - time.time(), 4401))
