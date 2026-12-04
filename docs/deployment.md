@@ -85,11 +85,15 @@ the latest document state to recover changes missed while disconnected.
 
 ## Data, updates, and object storage
 
-Compose stores PostgreSQL data in `postgres_data` and local uploads in `media_data`. Back them up regularly and keep
-backups off the host. A normal `docker compose down` preserves named volumes; `docker compose down -v` deletes them.
+Compose stores PostgreSQL data in `postgres_data`, documents in `minio_data`, and in-flight uploads in
+`document_staging`. Back them up regularly and keep backups off the host. A normal `docker compose down` preserves
+named volumes; `docker compose down -v` deletes them.
 Before deploying changes that include migrations, take a database backup, then run `docker compose up --build -d`.
 
-`USE_OBJECT_STORAGE=False` keeps uploads on the local media volume. For production object storage, configure a
+The document API uses the private `DOCUMENT_BUCKET` (default `documents`) over S3-compatible access. Create that bucket
+privately in MinIO/S3, configure its credentials, and set `DOCUMENT_SIGNING_ENDPOINT_URL` to a host API clients
+can reach; signed URL hosts cannot be rewritten after signing. The shared `document_staging` volume must remain
+available to every web and Celery replica. For production object storage, configure a
 production S3-compatible service and its credentials. The optional MinIO AIStor Free profile in this repository is
 documented for development/testing and requires a license; do not use that profile as production storage.
 See [object-storage.md](object-storage.md) for its setup and switching behavior.

@@ -1,3 +1,7 @@
+x-app-env: &app-env
+  DB_HOST: db
+  CELERY_BROKER_URL: redis://redis:6379/0
+
 services:
   db:
     image: postgres:17.2
@@ -30,9 +34,7 @@ services:
     image: backend
     command: sh -c "python manage.py migrate --noinput && python manage.py collectstatic --noinput"
     env_file: .env
-    environment:
-      DB_HOST: db
-      CELERY_BROKER_URL: redis://redis:6379/0
+    environment: *app-env
     volumes:
       - static_data:/app/staticfiles
     depends_on:
@@ -42,12 +44,10 @@ services:
   web:
     image: backend
     env_file: .env
-    environment:
-      DB_HOST: db
-      CELERY_BROKER_URL: redis://redis:6379/0
+    environment: *app-env
     volumes:
       - static_data:/app/staticfiles
-      - media_data:/app/media
+      - document_staging:/app/document-staging
     restart: unless-stopped
     depends_on:
       migrate:
@@ -64,9 +64,7 @@ services:
     image: backend
     command: celery -A config worker -l info
     env_file: .env
-    environment:
-      DB_HOST: db
-      CELERY_BROKER_URL: redis://redis:6379/0
+    environment: *app-env
     restart: unless-stopped
     depends_on:
       migrate:
@@ -74,23 +72,19 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      - media_data:/app/media
+      - document_staging:/app/document-staging
 
   celery-beat:
     image: backend
     command: celery -A config beat -l info
     env_file: .env
-    environment:
-      DB_HOST: db
-      CELERY_BROKER_URL: redis://redis:6379/0
+    environment: *app-env
     restart: unless-stopped
     depends_on:
       migrate:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    volumes:
-      - media_data:/app/media
 
   nginx:
     image: nginx:1.27-alpine
@@ -135,5 +129,5 @@ volumes:
   postgres_data:
   redis_data:
   static_data:
-  media_data:
+  document_staging:
   minio_data:

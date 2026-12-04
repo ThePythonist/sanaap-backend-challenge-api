@@ -2,17 +2,18 @@
 
 The `users` API manages ordinary Django accounts and their DMS role. It reuses
 Django's built-in `User` and `Group` models. The roles `admin`, `editor`, and
-`viewer` are seeded by a data migration. A role is resolved from current group
-membership on every HTTP request, so role changes apply to existing access JWTs
-without refreshing the token.
+`viewer` are seeded by a data migration. The effective role is cached in Redis per
+user and the cache entry is cleared whenever the user's groups change, so role
+changes apply to existing access JWTs immediately. If the cache is unavailable,
+the role is read from the database.
 
 | Capability | Admin | Editor | Viewer |
 | --- | --- | --- | --- |
 | Create accounts, list/retrieve accounts, assign roles | Yes | No | No |
 | Retrieve own account | Yes | Yes | Yes |
-| Read documents | Future document API | Future document API | Future document API |
-| Upload/update documents | Future document API | Future document API | No |
-| Delete documents | Future document API | No | No |
+| Read documents | Yes | Yes | Yes |
+| Upload/update documents | Yes | Yes | No |
+| Delete documents | Yes | No | No |
 | Receive authenticated WebSocket notifications | Yes | Yes | Yes |
 
 Active Django superusers have effective application-admin access even without a
@@ -40,7 +41,7 @@ All endpoints use the existing JWT authentication.
 
 The first four operations require an application admin or active superuser. The
 current-user endpoint is available to any active authenticated account, including
-accounts without a role or a `Profile` row. Invalid inputs return DRF validation
+accounts without a role. Invalid inputs return DRF validation
 errors; insufficient privileges return 403; missing accounts return 404.
 
 ## Bootstrap
@@ -57,6 +58,7 @@ Use that JWT to create ordinary admins, editors, and viewers. An application
 admin account does not need `is_staff` and cannot access Django admin unless it
 has separately been granted Django staff status outside these API endpoints.
 
-Document endpoints and enforcement of document-specific permissions are deferred
-to the document application stage. WebSocket access remains based on the existing
-active-user JWT flow and does not require a DMS role.
+Document permissions are described in [dms.md](dms.md). WebSocket access remains
+based on the active-user JWT flow and does not require a DMS role. Login is rate
+limited to 10 attempts per minute per client; access tokens last 15 minutes and
+refresh tokens 24 hours. There is no logout endpoint; clients discard their tokens.
